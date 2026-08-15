@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNeoNetStore } from '@/lib/store';
 import { initTelegram, getTelegramUser, isTelegramEnv } from '@/lib/telegram';
@@ -35,31 +35,34 @@ export default function NeoNetApp() {
   const setScreen = useNeoNetStore((s) => s.setScreen);
   const isAuthenticated = useNeoNetStore((s) => s.isAuthenticated);
   const login = useNeoNetStore((s) => s.login);
+  const tgInitDone = useRef(false);
 
+  // Init Telegram SDK once
   useEffect(() => {
-    // Initialize Telegram Web App
     initTelegram();
-
     const isInTelegram = isTelegramEnv();
     setIsTelegram(isInTelegram);
-
-    if (isInTelegram) {
-      const tgUser = getTelegramUser();
-      if (tgUser) {
-        setTelegramUser(tgUser);
-      }
-    }
   }, [setTelegramUser, setIsTelegram]);
 
-  // Auto-login via Telegram if user data available
+  // Auto-login via Telegram (after splash + onboarding)
   useEffect(() => {
-    const tgUser = getTelegramUser();
-    if (tgUser && !isAuthenticated) {
-      const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
-      login('telegram', name, '', tgUser.photo_url || '');
-      setScreen('main');
+    if (tgInitDone.current) return;
+    if (!isAuthenticated && screen === 'auth') {
+      tgInitDone.current = true;
+      const isInTelegram = isTelegramEnv();
+      const tgUser = getTelegramUser();
+
+      if (isInTelegram && tgUser) {
+        const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
+        login('telegram', name, '', tgUser.photo_url || '');
+        setScreen('main');
+      } else if (isInTelegram) {
+        // Fallback: if in Telegram but no user data, login as Telegram user anyway
+        login('telegram', 'Telegram User', '', '');
+        setScreen('main');
+      }
     }
-  }, [isAuthenticated, login, setScreen]);
+  }, [screen, isAuthenticated, login, setScreen]);
 
   const ScreenComponent = screenComponents[screen];
 
