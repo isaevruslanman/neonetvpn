@@ -4,10 +4,11 @@ import { motion } from 'framer-motion';
 import { useNeoNetStore } from '@/lib/store';
 
 export default function ProfileScreen() {
-  const { setScreen, userName, authMethod, plan, setPlan, logout } = useNeoNetStore();
+  const { setScreen, userName, userEmail, userAvatar, authMethod, plan, telegramUser, setPlan, logout } = useNeoNetStore();
   const isPremium = plan !== 'free';
 
   const planLabel = plan === 'yearly' ? 'Годовая' : plan === 'monthly' ? 'Месячная' : plan === 'trial' ? 'Пробный период' : 'Бесплатный';
+  const authLabel = authMethod === 'google' ? 'Google' : authMethod === 'apple' ? 'Apple' : authMethod === 'telegram' ? 'Telegram' : 'Без аккаунта';
 
   return (
     <div
@@ -30,16 +31,26 @@ export default function ProfileScreen() {
 
       {/* Avatar */}
       <div className="flex flex-col items-center gap-4 mb-8">
-        <div
-          className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold"
-          style={{ background: 'linear-gradient(135deg, #00b4d8, #0077b6)', color: '#fff' }}
-        >
-          {userName.charAt(0).toUpperCase()}
-        </div>
+        {(userAvatar || telegramUser?.photo_url) ? (
+          <img
+            src={userAvatar || telegramUser?.photo_url || ''}
+            alt="Avatar"
+            className="w-20 h-20 rounded-full object-cover"
+            style={{ border: '2px solid #00b4d840' }}
+          />
+        ) : (
+          <div
+            className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold"
+            style={{ background: 'linear-gradient(135deg, #00b4d8, #0077b6)', color: '#fff' }}
+          >
+            {userName.charAt(0).toUpperCase()}
+          </div>
+        )}
         <div className="text-center">
           <p className="text-white font-semibold text-lg">{userName}</p>
+          {userEmail && <p className="text-xs mt-1" style={{ color: '#5a8aa8' }}>{userEmail}</p>}
           <p className="text-xs mt-1" style={{ color: '#4a7a9b' }}>
-            {authMethod === 'google' ? 'Google' : authMethod === 'apple' ? 'Apple' : 'Без аккаунта'}
+            Вход через {authLabel}
           </p>
         </div>
       </div>

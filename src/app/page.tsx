@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNeoNetStore } from '@/lib/store';
+import { initTelegram, getTelegramUser, isTelegramEnv } from '@/lib/telegram';
 import SplashScreen from '@/components/neonet/SplashScreen';
 import OnboardingScreen from '@/components/neonet/OnboardingScreen';
 import AuthScreen from '@/components/neonet/AuthScreen';
@@ -28,6 +30,36 @@ const screenComponents: Record<string, React.FC> = {
 
 export default function NeoNetApp() {
   const screen = useNeoNetStore((s) => s.screen);
+  const setTelegramUser = useNeoNetStore((s) => s.setTelegramUser);
+  const setIsTelegram = useNeoNetStore((s) => s.setIsTelegram);
+  const setScreen = useNeoNetStore((s) => s.setScreen);
+  const isAuthenticated = useNeoNetStore((s) => s.isAuthenticated);
+  const login = useNeoNetStore((s) => s.login);
+
+  useEffect(() => {
+    // Initialize Telegram Web App
+    initTelegram();
+
+    const isInTelegram = isTelegramEnv();
+    setIsTelegram(isInTelegram);
+
+    if (isInTelegram) {
+      const tgUser = getTelegramUser();
+      if (tgUser) {
+        setTelegramUser(tgUser);
+      }
+    }
+  }, [setTelegramUser, setIsTelegram]);
+
+  // Auto-login via Telegram if user data available
+  useEffect(() => {
+    const tgUser = getTelegramUser();
+    if (tgUser && !isAuthenticated) {
+      const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ');
+      login('telegram', name, '', tgUser.photo_url || '');
+      setScreen('main');
+    }
+  }, [isAuthenticated, login, setScreen]);
 
   const ScreenComponent = screenComponents[screen];
 

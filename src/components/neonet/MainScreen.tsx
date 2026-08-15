@@ -3,12 +3,32 @@
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useNeoNetStore } from '@/lib/store';
+import { getTelegram } from '@/lib/telegram';
 import NeoNetLogo from './NeoNetLogo';
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function NavButton({ icon, label, active, onClick }: {
+  icon: React.ReactNode;
+  label: string;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex flex-col items-center gap-1 min-w-[60px] transition-all"
+    >
+      {icon}
+      <span className="text-xs" style={{ color: active ? '#00e5ff' : '#4a7a9b', fontWeight: active ? 600 : 400 }}>
+        {label}
+      </span>
+    </button>
+  );
 }
 
 export default function MainScreen() {
@@ -29,8 +49,8 @@ export default function MainScreen() {
     tickSession,
     tickBonus,
     adWatched,
-    setAdWatched,
-    activateBonus,
+    isTelegram,
+    userName,
   } = useNeoNetStore();
 
   const [elapsed, setElapsed] = useState(0);
@@ -49,7 +69,6 @@ export default function MainScreen() {
   }, [vpnStatus, tickSession, tickBonus]);
 
   const isPremium = plan !== 'free';
-  const isFreeNoAd = adWatched && !isPremium;
   const needsAd = plan === 'free' && !adWatched;
 
   const handleConnect = useCallback(() => {
@@ -64,6 +83,13 @@ export default function MainScreen() {
     }
   }, [vpnStatus, selectedServer, servers, connectVpn, disconnectVpn, needsAd, setScreen]);
 
+  const handleOpenInBrowser = () => {
+    const tg = getTelegram();
+    if (tg) {
+      tg.openLink('https://neonetvpn-1k1u.vercel.app/');
+    }
+  };
+
   const statusColor = vpnStatus === 'connected' ? '#00e676' : vpnStatus === 'connecting' ? '#ffab00' : '#ff5252';
   const statusText = vpnStatus === 'connected' ? 'Подключено' : vpnStatus === 'connecting' ? 'Подключение...' : 'Отключено';
 
@@ -76,9 +102,22 @@ export default function MainScreen() {
       <div className="flex items-center justify-between mb-8">
         <NeoNetLogo size="sm" showText={true} />
         <div className="flex items-center gap-2">
+          {/* Open in browser button (Telegram only) */}
+          {isTelegram && (
+            <button
+              onClick={handleOpenInBrowser}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs"
+              style={{ background: '#0d1f3c', color: '#5a8aa8', border: '1px solid #1a3a52' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5a8aa8" strokeWidth="2" strokeLinecap="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+            </button>
+          )}
           <button
             onClick={() => setScreen('subscription')}
-            className="flex items-center gap-1.5"
           >
             {isPremium ? (
               <span
@@ -155,7 +194,7 @@ export default function MainScreen() {
             </svg>
           )}
 
-          {/* Inner circle */}
+          {/* Inner circle (connect button) */}
           <motion.button
             onClick={handleConnect}
             className="absolute rounded-full flex flex-col items-center justify-center"
@@ -207,7 +246,7 @@ export default function MainScreen() {
           whileTap={{ scale: 0.97 }}
         >
           <span className="text-2xl">
-            {connectedServer?.flag || selectedServer?.flag || '🌐'}
+            {connectedServer?.flag || selectedServer?.flag || '\uD83C\uDF10'}
           </span>
           <div className="text-left">
             <p className="text-white font-medium text-sm">
@@ -330,24 +369,5 @@ export default function MainScreen() {
         />
       </div>
     </div>
-  );
-}
-
-function NavButton({ icon, label, active, onClick }: {
-  icon: React.ReactNode;
-  label: string;
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex flex-col items-center gap-1 min-w-[60px] transition-all"
-    >
-      {icon}
-      <span className="text-xs" style={{ color: active ? '#00e5ff' : '#4a7a9b', fontWeight: active ? 600 : 400 }}>
-        {label}
-      </span>
-    </button>
   );
 }

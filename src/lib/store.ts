@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Screen = 
+export type Screen =
   | 'splash'
   | 'onboarding'
   | 'auth'
@@ -13,8 +13,15 @@ export type Screen =
   | 'ad-reward';
 
 export type VpnStatus = 'disconnected' | 'connecting' | 'connected';
-
 export type PlanType = 'free' | 'trial' | 'monthly' | 'yearly';
+
+export interface TelegramUserData {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+}
 
 export interface Server {
   id: string;
@@ -33,6 +40,12 @@ export interface NeoNetState {
   setScreen: (screen: Screen) => void;
   goBack: () => void;
 
+  // Telegram
+  telegramUser: TelegramUserData | null;
+  setTelegramUser: (user: TelegramUserData | null) => void;
+  isTelegram: boolean;
+  setIsTelegram: (v: boolean) => void;
+
   // Onboarding
   onboardingStep: number;
   setOnboardingStep: (step: number) => void;
@@ -41,8 +54,9 @@ export interface NeoNetState {
   isAuthenticated: boolean;
   userName: string;
   userEmail: string;
-  authMethod: 'google' | 'apple' | 'anonymous' | null;
-  login: (method: 'google' | 'apple' | 'anonymous', name?: string, email?: string) => void;
+  userAvatar: string;
+  authMethod: 'google' | 'apple' | 'anonymous' | 'telegram' | null;
+  login: (method: 'google' | 'apple' | 'anonymous' | 'telegram', name?: string, email?: string, avatar?: string) => void;
   logout: () => void;
 
   // VPN
@@ -76,19 +90,25 @@ export interface NeoNetState {
   bonusTimeLeft: number;
   activateBonus: () => void;
   tickBonus: () => void;
+
+  // Payment
+  paymentPending: boolean;
+  setPaymentPending: (v: boolean) => void;
 }
 
 const SERVERS: Server[] = [
-  { id: 'auto', country: 'Авто', city: 'Лучший сервер', flag: '🌐', ping: 0, premium: false, load: 0 },
+  { id: 'auto', country: 'Авто', city: 'Лучший сервер', flag: '\uD83C\uDF10', ping: 0, premium: false, load: 0 },
   { id: 'nl-1', country: 'Нидерланды', city: 'Амстердам', flag: '🇳🇱', ping: 32, premium: false, load: 45 },
-  { id: 'de-1', country: 'Германия', city: 'Франкфурт', flag: '🇩🇪', ping: 38, premium: false, load: 62 },
-  { id: 'us-1', country: 'США', city: 'Нью-Йорк', flag: '🇺🇸', ping: 95, premium: true, load: 30 },
-  { id: 'us-2', country: 'США', city: 'Лос-Анджелес', flag: '🇺🇸', ping: 110, premium: true, load: 55 },
-  { id: 'jp-1', country: 'Япония', city: 'Токио', flag: '🇯🇵', ping: 88, premium: true, load: 40 },
-  { id: 'sg-1', country: 'Сингапур', city: 'Сингапур', flag: '🇸🇬', ping: 75, premium: true, load: 35 },
-  { id: 'gb-1', country: 'Великобритания', city: 'Лондон', flag: '🇬🇧', ping: 55, premium: true, load: 50 },
-  { id: 'ca-1', country: 'Канада', city: 'Торонто', flag: '🇨🇦', ping: 100, premium: true, load: 28 },
-  { id: 'fr-1', country: 'Франция', city: 'Париж', flag: '🇫🇷', ping: 45, premium: true, load: 42 },
+  { id: 'de-1', country: 'Германия', city: 'Франкфурт', flag: '\uD83C\uDDE9\uD83C\uDDEA', ping: 38, premium: false, load: 62 },
+  { id: 'fi-1', country: 'Финляндия', city: 'Хельсинки', flag: '\uD83C\uDDEB\uD83C\uDDEE', ping: 25, premium: false, load: 38 },
+  { id: 'us-1', country: 'США', city: 'Нью-Йорк', flag: '\uD83C\uDDFA\uD83C\uDDF8', ping: 95, premium: true, load: 30 },
+  { id: 'us-2', country: 'США', city: 'Лос-Анджелес', flag: '\uD83C\uDDFA\uD83C\uDDF8', ping: 110, premium: true, load: 55 },
+  { id: 'jp-1', country: 'Япония', city: 'Токио', flag: '\uD83C\uDDFE\uD83C\uDDF7', ping: 88, premium: true, load: 40 },
+  { id: 'sg-1', country: 'Сингапур', city: 'Сингапур', flag: '\uD83C\uDDF8\uD83C\uDDEC', ping: 75, premium: true, load: 35 },
+  { id: 'gb-1', country: 'Великобритания', city: 'Лондон', flag: '\uD83C\uDDEC\uD83C\uDDE7', ping: 55, premium: true, load: 50 },
+  { id: 'ca-1', country: 'Канада', city: 'Торонто', flag: '\uD83C\uDDE8\uD83C\uDDE6', ping: 100, premium: true, load: 28 },
+  { id: 'fr-1', country: 'Франция', city: 'Париж', flag: '\uD83C\uDDEB\uD83C\uDDF7', ping: 45, premium: true, load: 42 },
+  { id: 'ch-1', country: 'Швейцария', city: 'Цюрих', flag: '\uD83C\uDDE8\uD83C\uDDED', ping: 42, premium: true, load: 22 },
 ];
 
 export const useNeoNetStore = create<NeoNetState>((set, get) => ({
@@ -101,6 +121,12 @@ export const useNeoNetStore = create<NeoNetState>((set, get) => ({
     if (prev) set({ screen: prev, previousScreen: null });
   },
 
+  // Telegram
+  telegramUser: null,
+  setTelegramUser: (user) => set({ telegramUser: user }),
+  isTelegram: false,
+  setIsTelegram: (v) => set({ isTelegram: v }),
+
   // Onboarding
   onboardingStep: 0,
   setOnboardingStep: (step) => set({ onboardingStep: step }),
@@ -109,17 +135,20 @@ export const useNeoNetStore = create<NeoNetState>((set, get) => ({
   isAuthenticated: false,
   userName: '',
   userEmail: '',
+  userAvatar: '',
   authMethod: null,
-  login: (method, name, email) => set({
+  login: (method, name, email, avatar) => set({
     isAuthenticated: true,
     authMethod: method,
-    userName: name || (method === 'anonymous' ? 'Пользователь' : 'Пользователь'),
+    userName: name || 'Пользователь',
     userEmail: email || '',
+    userAvatar: avatar || '',
   }),
   logout: () => set({
     isAuthenticated: false,
     userName: '',
     userEmail: '',
+    userAvatar: '',
     authMethod: null,
     vpnStatus: 'disconnected',
     connectedServer: null,
@@ -191,4 +220,8 @@ export const useNeoNetStore = create<NeoNetState>((set, get) => ({
       set({ bonusTimeLeft: left });
     }
   },
+
+  // Payment
+  paymentPending: false,
+  setPaymentPending: (v) => set({ paymentPending: v }),
 }));

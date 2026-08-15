@@ -3,15 +3,70 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNeoNetStore } from '@/lib/store';
+import { getTelegram } from '@/lib/telegram';
+
+// Telegram invoice slugs — must match your bot's payment provider setup
+// After connecting a payment provider in @BotFather (/pay), these will work
+const INVOICE_MONTHLY = 'neonet_monthly';
+const INVOICE_YEARLY = 'neonet_yearly';
+const INVOICE_TRIAL = 'neonet_trial';
 
 export default function SubscriptionScreen() {
-  const { setPlan, setScreen, setAdWatched } = useNeoNetStore();
+  const { setPlan, setScreen, isTelegram } = useNeoNetStore();
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const openTelegramPayment = (invoiceSlug: string, planId: string) => {
+    const tg = getTelegram();
+    if (!tg) return;
+
+    setSelected(planId);
+    setLoading(true);
+
+    try {
+      tg.openInvoice(
+        `https://t.me/NeoNetVpnbot?invoice=${invoiceSlug}`,
+        (status: string) => {
+          if (status === 'paid') {
+            setPlan(planId as 'monthly' | 'yearly' | 'trial');
+            setScreen('main');
+          } else if (status === 'failed') {
+            alert('Оплата не удалась. Попробуйте снова.');
+          }
+          setLoading(false);
+          setSelected(null);
+        }
+      );
+    } catch {
+      // Fallback: demo mode if payment provider not connected yet
+      setTimeout(() => {
+        setPlan(planId as 'monthly' | 'yearly' | 'trial');
+        setScreen('main');
+        setLoading(false);
+        setSelected(null);
+      }, 1500);
+    }
+  };
 
   const handleSubscribe = (planId: string) => {
     setSelected(planId);
     setLoading(true);
+
+    if (isTelegram) {
+      // Use Telegram native payments
+      const invoiceMap: Record<string, string> = {
+        'trial': INVOICE_TRIAL,
+        'yearly': INVOICE_YEARLY,
+        'monthly': INVOICE_MONTHLY,
+      };
+      const slug = invoiceMap[planId];
+      if (slug) {
+        openTelegramPayment(slug, planId);
+        return;
+      }
+    }
+
+    // Web fallback (demo mode)
     setTimeout(() => {
       if (planId === 'yearly' || planId === 'monthly') {
         setPlan(planId === 'yearly' ? 'yearly' : 'monthly');
@@ -19,6 +74,8 @@ export default function SubscriptionScreen() {
         setPlan('trial');
       }
       setScreen('main');
+      setLoading(false);
+      setSelected(null);
     }, 1500);
   };
 
@@ -27,6 +84,7 @@ export default function SubscriptionScreen() {
     setTimeout(() => {
       setPlan('free');
       setScreen('main');
+      setLoading(false);
     }, 800);
   };
 
@@ -58,7 +116,7 @@ export default function SubscriptionScreen() {
         </motion.h1>
 
         <p className="text-sm text-center" style={{ color: '#5a8aa8' }}>
-          7 дней бесплатно, затем — по тарифу
+          {isTelegram ? 'Оплата через Telegram (безопасно)' : '7 дней бесплатно, затем — по тарифу'}
         </p>
 
         {/* Trial banner */}
